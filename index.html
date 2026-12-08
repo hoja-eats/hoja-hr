@@ -104,6 +104,18 @@
   .modal-card .actions { display: flex; gap: 10px; margin-top: 20px; }
   .modal-card .actions button { flex: 1; padding: 11px; border-radius: 8px; border: none; font-size: 14.5px; font-weight: 600; cursor: pointer; }
   .btn-save { background: #f16822; color: #fff; } .btn-cancel { background: #eef2ef; color: #40534a; }
+  /* ===== Phase 3: Schedule ===== */
+  .btn { background: #f16822; color: #fff; border: none; padding: 9px 18px; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn.ghost { background: #fff; color: #40534a; border: 1px solid #d5ddd8; font-weight: 500; }
+  .btn.ghost:hover { border-color: #f16822; color: #d1541a; }
+  table.schedtable { border-collapse: collapse; width: 100%; font-size: 13px; }
+  table.schedtable th, table.schedtable td { border: 1px solid #e3e8e4; padding: 7px 8px; text-align: left; }
+  table.schedtable th { background: #f4f7f4; font-size: 12.5px; color: #40534a; }
+  .shiftchip { background: #e7f6ee; border: 1px solid #bfe6d2; border-radius: 8px; padding: 5px 7px; margin-bottom: 5px; font-size: 12.5px; line-height: 1.35; cursor: pointer; }
+  .shiftchip small { color: #61756b; }
+  .shiftchip.draft { background: #fdf3e0; border-color: #f0dcb0; }
+  .overlay { position: fixed; inset: 0; background: rgba(12,40,30,.5); display: none; align-items: center; justify-content: center; z-index: 60; }
+  .overlay.open { display: flex; }
 </style>
 </head>
 <body>
@@ -119,14 +131,36 @@
   </div>
 </div>
 <div id="editModal"></div>
+<div class="overlay" id="shiftOverlay">
+  <div class="modal-card">
+    <h3 id="shiftModalTitle">新增班別</h3>
+    <label>Employee 員工</label><select id="sf_emp"></select>
+    <div class="row2">
+      <div><label>Date 日期</label><input type="date" id="sf_date"></div>
+      <div><label>Role 班別</label><select id="sf_role"></select></div>
+    </div>
+    <div class="row2">
+      <div><label>Start 開始</label><input type="time" id="sf_start" value="11:00"></div>
+      <div><label>End 結束</label><input type="time" id="sf_end" value="21:00"></div>
+    </div>
+    <label>Status 狀態</label><select id="sf_status"><option value="draft">Draft 草稿（員工看不到）</option><option value="published">Published 已發佈</option></select>
+    <label>Note 備註</label><input type="text" id="sf_note" placeholder="可留空">
+    <div class="actions">
+      <button class="btn-cancel" onclick="closeShift()">Cancel 取消</button>
+      <button class="btn-cancel" id="sf_delete" style="color:#b02a30;display:none" onclick="deleteShift()">Delete 刪除</button>
+      <button class="btn-save" onclick="saveShift()">Save 儲存</button>
+    </div>
+  </div>
+</div>
 <div class="app" id="appRoot" style="display:none">
   <aside class="sidebar">
     <div class="logo"><div>HOJA <span>HR</span></div><small>人事管理系統</small></div>
     <nav class="nav">
       <a id="nav-dash" class="active" onclick="show('dash')">🏠 <span>Dashboard 總覽</span></a>
       <a id="nav-team" onclick="show('team')">👥 <span>Team 團隊</span></a>
-      <a class="disabled">🗓️ <span>Schedule 排班</span><span class="tag">Phase 3</span></a>
+      <a id="nav-sched" onclick="show('sched')">🗓️ <span>Schedule 排班</span></a>
       <a id="nav-clock" onclick="show('clock')">⏰ <span>Time Clock 打卡</span></a>
+      <a id="nav-log" onclick="show('log')">📓 <span>Log Book 店長日誌</span></a>
       <a id="nav-exp" onclick="show('exp')">📤 <span>Exports 匯出中心</span></a>
     </nav>
     <div class="side-foot">Prototype v0.1<br>資料：雲端人事資料庫（即時同步）</div>
@@ -149,6 +183,38 @@
         <div class="panel"><h2>Today's punches 今日打卡紀錄 <small id="todayDate"></small></h2><div id="todayPunches"></div></div>
         <div class="panel"><h2>This week's hours 本週工時 <small>週日–週六 · 上限警示</small></h2><div id="weekHours"></div></div>
         <div class="panel"><h2>Kiosk 打卡機</h2><div class="note">店內平板開啟打卡頁（clock.html），右下角設定分店一次即可。員工用自己的 4 位 PIN 打卡。</div></div>
+      </section>
+      
+      <section id="view-sched" style="display:none">
+        <div class="panel">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px">
+            <select id="schedStore" onchange="schedStore=this.value;loadSchedule()" style="padding:9px 12px;border:1px solid #dfe5e0;border-radius:9px;font-size:14px">
+              <option>一店</option><option>二店</option><option>三店</option>
+            </select>
+            <button class="btn ghost" onclick="schedWeekMove(-1)">← 上週</button>
+            <b id="schedWeekLabel"></b>
+            <button class="btn ghost" onclick="schedWeekMove(1)">下週 →</button>
+            <button class="btn ghost" onclick="schedWeekToday()">回到本週</button>
+            <span style="flex:1"></span>
+            <button class="btn ghost" onclick="copyLastWeek()">⧉ 複製上週班表</button>
+            <button class="btn" id="publishBtn" onclick="togglePublish()">發佈班表</button>
+          </div>
+          <div id="schedTotals" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px"></div>
+          <div style="overflow-x:auto"><table class="schedtable" id="schedGrid"></table></div>
+          <div class="note" style="margin-top:10px">點空格新增班、點班別編輯或刪除。草稿（draft）員工看不到；按「發佈班表」後員工在打卡機就看得到自己的班。</div>
+        </div>
+        <div class="panel"><h2>Shift swaps 待核准換班 <small id="swapCount"></small></h2><div id="swapList"></div></div>
+      </section>
+
+      <section id="view-log" style="display:none">
+        <div class="panel"><h2>Add entry 新增日誌</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input type="date" id="logDate" style="padding:10px 12px;border:1px solid #dfe5e0;border-radius:9px">
+            <input type="text" id="logText" placeholder="今天的狀況、設備問題、客訴、交接事項…" style="flex:1;min-width:220px;padding:10px 12px;border:1px solid #dfe5e0;border-radius:9px">
+            <button class="btn" onclick="addLog()">新增</button>
+          </div>
+        </div>
+        <div class="panel"><h2>Log Book 店長日誌 <small id="logStoreLabel"></small></h2><div id="logList"></div></div>
       </section>
       <section id="view-exp" style="display:none">
         <div class="panel">
@@ -268,15 +334,19 @@ function openDetail(i){
     </div>`;
 }
 function show(v){
-  ['dash','team','detail','exp','clock'].forEach(x=>document.getElementById('view-'+x).style.display = x===v?'block':'none');
+  ['dash','team','detail','exp','clock','sched','log'].forEach(x=>document.getElementById('view-'+x).style.display = x===v?'block':'none');
   document.getElementById('nav-dash').classList.toggle('active', v==='dash');
   document.getElementById('nav-team').classList.toggle('active', v==='team'||v==='detail');
   document.getElementById('nav-exp').classList.toggle('active', v==='exp');
   document.getElementById('nav-clock').classList.toggle('active', v==='clock');
-  const titles={dash:'Dashboard <small>總覽</small>', team:'Team <small>團隊</small>', detail:'Team <small>員工詳情</small>', exp:'Exports <small>匯出中心</small>', clock:'Time Clock <small>打卡</small>'};
+  document.getElementById('nav-sched').classList.toggle('active', v==='sched');
+  document.getElementById('nav-log').classList.toggle('active', v==='log');
+  const titles={dash:'Dashboard <small>總覽</small>', team:'Team <small>團隊</small>', detail:'Team <small>員工詳情</small>', exp:'Exports <small>匯出中心</small>', clock:'Time Clock <small>打卡</small>', sched:'Schedule <small>排班</small>', log:'Log Book <small>店長日誌</small>'};
   document.getElementById('pageTitle').innerHTML = titles[v];
   if(v==='team') renderTeam();
   if(v==='clock') loadClock();
+  if(v==='sched') initSched();
+  if(v==='log') loadLog();
 }
 function onSearch(){ query = document.getElementById('q').value.trim().toLowerCase(); if(query){ show('team'); } renderTeam(); }
 
@@ -320,6 +390,136 @@ async function loadClock(){
     document.getElementById('todayPunches').innerHTML = d.punches.length ? d.punches.map(p=>`<div class="mini-row"><div>${p.name}<div class="psub">${p.store}${p.method==='manager-edit'||p.method==='manager'?' · 店長補登/修改':''}${p.note?' · '+p.note:''}</div></div><div class="when">${String(p.ts).slice(11,16)} · ${p.type==='IN'?'上班 IN':'下班 OUT'}</div></div>`).join('') : '<div class="empty">今天還沒有打卡紀錄</div>';
     document.getElementById('weekHours').innerHTML = d.week.length ? d.week.map(w=>`<div class="mini-row"><div>${w.name}<div class="psub">${w.store}${w.cap?' · 上限 '+w.cap+'h/週':''}</div></div><div class="when" style="${w.warn==='over'?'color:#b02a30;font-weight:700':(w.warn==='near'?'color:#92600f;font-weight:700':'')}">${w.weekHours} h${w.warn==='over'?' ⛔ 超過上限':(w.warn==='near'?' ⚠ 接近上限':'')}</div></div>`).join('') : '<div class="empty">本週尚無工時</div>';
   } catch(e){ document.getElementById('todayPunches').innerHTML = '<div class="empty">連線失敗</div>'; }
+}
+
+const ROLES = ['Server/Waitstaff','Cook','Line Cook','BOH Dish','BOH Pantry','BOH Prep','BOH Ranger','Food Runner','Ranger','Head Chef','Store Manager','Staff in Training','Cashier'];
+let schedStore = null, schedWeek = null, schedData = null, editingShift = null;
+function torontoTodayStr(){ return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()); }
+function sundayOf(str){ const [y,m,d] = str.split('-').map(Number); const t = Date.UTC(y,m-1,d); const dow = new Date(t).getUTCDay(); return isoOf(t - dow*86400000); }
+function isoOf(ms){ const d = new Date(ms); const z = n => String(n).padStart(2,'0'); return d.getUTCFullYear()+'-'+z(d.getUTCMonth()+1)+'-'+z(d.getUTCDate()); }
+function addDaysStr(str,n){ const [y,m,d] = str.split('-').map(Number); return isoOf(Date.UTC(y,m-1,d)+n*86400000); }
+function initSched(){
+  if(!schedStore) schedStore = ME.role==='admin' ? '一店' : (ME.store || '一店');
+  document.getElementById('schedStore').value = schedStore;
+  document.getElementById('schedStore').style.display = ME.role==='admin' ? '' : 'none';
+  if(!schedWeek) schedWeek = sundayOf(torontoTodayStr());
+  loadSchedule();
+}
+function schedWeekMove(n){ schedWeek = addDaysStr(schedWeek, n*7); loadSchedule(); }
+function schedWeekToday(){ schedWeek = sundayOf(torontoTodayStr()); loadSchedule(); }
+async function loadSchedule(){
+  const pin = sessionStorage.getItem('hr_pin');
+  document.getElementById('schedWeekLabel').textContent = schedWeek + ' 起 · 週日–週六';
+  const r = await fetch(API + '?action=schedule&pin=' + encodeURIComponent(pin) + '&store=' + encodeURIComponent(schedStore) + '&week=' + schedWeek);
+  const d = await r.json();
+  if(!d.ok){ document.getElementById('schedTotals').innerHTML = '<span class="note">載入失敗</span>'; return; }
+  schedData = d;
+  const anyDraft = d.shifts.some(s=>s.status!=='published');
+  document.getElementById('publishBtn').textContent = anyDraft ? '發佈班表 Publish' : '取消發佈 Unpublish';
+  document.getElementById('schedTotals').innerHTML =
+    `<span class="pill">本週總工時 <b>${d.weekTotals.hours} h</b></span>
+     <span class="pill">預估人事成本 <b>$${d.weekTotals.cost.toLocaleString()}</b></span>
+     <span class="pill">班數 <b>${d.shifts.length}</b></span>` +
+    d.dayTotals.map(t=>`<span class="pill" style="background:#f4f6f4">${t.date.slice(5)} · ${t.hours}h · $${t.cost.toLocaleString()}</span>`).join('');
+  const wd = ['日','一','二','三','四','五','六'];
+  let html = '<tr><th style="min-width:130px">員工</th>' + d.dates.map((dt,i)=>`<th>${dt.slice(5)}<br><small>週${wd[i]}</small></th>`).join('') + '<th>週工時</th></tr>';
+  d.roster.forEach(emp=>{
+    let tot = 0;
+    html += `<tr><td><b>${emp.name}</b><div class="psub">${emp.title||''}</div></td>`;
+    d.dates.forEach(dt=>{
+      const ss = d.shifts.filter(s=>s.employeeId===emp.id && s.date===dt);
+      tot += ss.reduce((a,s)=>a+s.hours,0);
+      html += `<td style="cursor:pointer;vertical-align:top" onclick="cellClick('${emp.id}','${dt}')">${ss.map(s=>`<div class="shiftchip ${s.status!=='published'?'draft':''}" onclick="event.stopPropagation();openShift('${s.shiftId}')">${s.start}–${s.end}<br><small>${s.role||''} · ${s.hours}h</small></div>`).join('') || '<span style="color:#c3cfc9">＋</span>'}</td>`;
+    });
+    html += `<td><b>${Math.round(tot*100)/100} h</b></td></tr>`;
+  });
+  document.getElementById('schedGrid').innerHTML = html;
+  const pend = d.pendingSwaps || [];
+  document.getElementById('swapCount').textContent = pend.length + ' 筆';
+  document.getElementById('swapList').innerHTML = pend.length ? pend.map(w=>`<div class="mini-row"><div>${w.name} 放班：${w.date} ${w.start}–${w.end}（${w.role||''}）<div class="psub">${w.status==='claimed' ? ('已被 ' + w.claimedByName + ' 撿班，待你核准') : '開放撿班中，尚無人撿'}</div></div>${w.status==='claimed' ? `<div><button class="btn" style="padding:7px 14px" onclick="decideSwap('${w.swapId}',true)">核准</button> <button class="btn ghost" style="padding:7px 14px" onclick="decideSwap('${w.swapId}',false)">退回</button></div>` : ''}</div>`).join('') : '<div class="note">目前沒有換班申請</div>';
+}
+function cellClick(empId, date){ openShift(null, empId, date); }
+function openShift(shiftId, empId, date){
+  editingShift = shiftId;
+  const empSel = document.getElementById('sf_emp');
+  empSel.innerHTML = schedData.roster.map(e=>`<option value="${e.id}">${e.name}</option>`).join('');
+  const roleSel = document.getElementById('sf_role');
+  roleSel.innerHTML = ROLES.map(r=>`<option>${r}</option>`).join('');
+  document.getElementById('shiftModalTitle').textContent = shiftId ? '編輯班別' : '新增班別';
+  document.getElementById('sf_delete').style.display = shiftId ? '' : 'none';
+  if(shiftId){
+    const s = schedData.shifts.find(x=>x.shiftId===shiftId);
+    empSel.value = s.employeeId; empSel.disabled = true;
+    document.getElementById('sf_date').value = s.date;
+    document.getElementById('sf_start').value = s.start;
+    document.getElementById('sf_end').value = s.end;
+    if(!ROLES.includes(s.role)) roleSel.innerHTML += `<option>${s.role}</option>`;
+    roleSel.value = s.role || ROLES[0];
+    document.getElementById('sf_note').value = s.note || '';
+    document.getElementById('sf_status').value = s.status === 'published' ? 'published' : 'draft';
+  } else {
+    empSel.value = empId; empSel.disabled = false;
+    document.getElementById('sf_date').value = date;
+    const emp = schedData.roster.find(e=>e.id===empId);
+    roleSel.value = (emp && ROLES.includes(emp.title)) ? emp.title : ROLES[0];
+    document.getElementById('sf_note').value = '';
+    document.getElementById('sf_status').value = 'draft';
+  }
+  document.getElementById('shiftOverlay').classList.add('open');
+}
+function closeShift(){ document.getElementById('shiftOverlay').classList.remove('open'); }
+async function saveShift(){
+  const pin = sessionStorage.getItem('hr_pin');
+  const body = editingShift
+    ? { action:'shift_edit', pin, shiftId: editingShift, fields: { date: sf_date.value, start: sf_start.value, end: sf_end.value, role: sf_role.value, note: sf_note.value, status: sf_status.value } }
+    : { action:'shift_add', pin, employeeId: sf_emp.value, store: schedStore, date: sf_date.value, start: sf_start.value, end: sf_end.value, role: sf_role.value, note: sf_note.value, status: sf_status.value };
+  const r = await fetch(API, { method:'POST', body: JSON.stringify(body) });
+  const d = await r.json();
+  if(!d.ok){ alert('儲存失敗：' + d.error); return; }
+  closeShift(); loadSchedule();
+}
+async function deleteShift(){
+  if(!confirm('確定刪除這個班？')) return;
+  const pin = sessionStorage.getItem('hr_pin');
+  await fetch(API, { method:'POST', body: JSON.stringify({ action:'shift_delete', pin, shiftId: editingShift }) });
+  closeShift(); loadSchedule();
+}
+async function copyLastWeek(){
+  if(!confirm('把上週班表複製到本週（草稿）？本週已有班別不會被刪，複製的會疊加。')) return;
+  const pin = sessionStorage.getItem('hr_pin');
+  const r = await fetch(API, { method:'POST', body: JSON.stringify({ action:'shift_copy', pin, store: schedStore, fromWeek: addDaysStr(schedWeek,-7), toWeek: schedWeek }) });
+  const d = await r.json();
+  alert(d.ok ? ('已複製 ' + d.copied + ' 個班') : ('失敗：' + d.error));
+  loadSchedule();
+}
+async function togglePublish(){
+  const anyDraft = schedData.shifts.some(s=>s.status!=='published');
+  const pin = sessionStorage.getItem('hr_pin');
+  await fetch(API, { method:'POST', body: JSON.stringify({ action:'shift_publish', pin, store: schedStore, week: schedWeek, published: anyDraft }) });
+  loadSchedule();
+}
+async function decideSwap(swapId, approve){
+  const pin = sessionStorage.getItem('hr_pin');
+  await fetch(API, { method:'POST', body: JSON.stringify({ action:'swap_decide', pin, swapId, approve }) });
+  loadSchedule();
+}
+async function loadLog(){
+  const pin = sessionStorage.getItem('hr_pin');
+  const store = ME.role==='admin' ? (schedStore || '一店') : ME.store;
+  document.getElementById('logStoreLabel').textContent = store;
+  document.getElementById('logDate').value = torontoTodayStr();
+  const r = await fetch(API + '?action=log&pin=' + encodeURIComponent(pin) + '&store=' + encodeURIComponent(store));
+  const d = await r.json();
+  document.getElementById('logList').innerHTML = (d.entries && d.entries.length) ? d.entries.map(e=>`<div class="mini-row"><div>${e.text}<div class="psub">${e.author} · ${e.createdAt || ''}</div></div><div class="when">${e.date}</div></div>`).join('') : '<div class="note">尚無日誌</div>';
+}
+async function addLog(){
+  const pin = sessionStorage.getItem('hr_pin');
+  const store = ME.role==='admin' ? (schedStore || '一店') : ME.store;
+  const text = document.getElementById('logText').value.trim();
+  if(!text){ alert('請先輸入內容'); return; }
+  await fetch(API, { method:'POST', body: JSON.stringify({ action:'log_add', pin, store, date: document.getElementById('logDate').value, text }) });
+  document.getElementById('logText').value = '';
+  loadLog();
 }
 </script>
 </body>
