@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>HOJA HR — Time Clock 打卡</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, "PingFang TC", "Microsoft JhengHei", sans-serif; background: #0c3b2e; color: #22312a; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+  .kiosk { width: 430px; max-width: 96vw; background: #fff; border-radius: 22px; padding: 28px 30px 30px; box-shadow: 0 24px 60px rgba(0,0,0,.4); text-align: center; }
+  .brand { font-size: 24px; font-weight: 800; } .brand span { color: #f16822; }
+  .store { color: #25bb74; font-weight: 700; font-size: 15px; margin-top: 2px; }
+  .clock { font-size: 40px; font-weight: 800; margin: 10px 0 2px; font-variant-numeric: tabular-nums; }
+  .date { color: #71857a; font-size: 13.5px; margin-bottom: 16px; }
+  .dots { display: flex; gap: 12px; justify-content: center; margin: 8px 0 18px; }
+  .dots i { width: 17px; height: 17px; border-radius: 50%; border: 2px solid #c3cfc9; display: block; }
+  .dots i.on { background: #f16822; border-color: #f16822; }
+  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; }
+  .pad button { padding: 17px 0; font-size: 23px; font-weight: 700; border: 1px solid #e3e8e4; background: #fbfcfb; border-radius: 13px; cursor: pointer; color: #22312a; }
+  .pad button:active { background: #fdeee3; }
+  .pad button.fn { font-size: 15px; color: #71857a; }
+  .msg { min-height: 22px; font-size: 14px; margin-top: 14px; color: #c0272d; }
+  .queue { font-size: 12px; color: #b3541e; margin-top: 4px; min-height: 15px; }
+  .emp { display: none; }
+  .emp .avatar { width: 74px; height: 74px; border-radius: 50%; margin: 6px auto 10px; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 27px; font-weight: 800; }
+  .emp .nm { font-size: 22px; font-weight: 800; }
+  .emp .st { color: #71857a; font-size: 14px; margin: 4px 0 18px; }
+  .bigbtn { width: 100%; padding: 19px; border: none; border-radius: 14px; font-size: 20px; font-weight: 800; cursor: pointer; color: #fff; }
+  .bigbtn.in { background: #25bb74; } .bigbtn.out { background: #f16822; }
+  .bigbtn:active { filter: brightness(.92); }
+  .cancel { margin-top: 12px; background: none; border: none; color: #71857a; font-size: 14.5px; cursor: pointer; padding: 8px; }
+  .done { display: none; }
+  .done .tick { font-size: 56px; margin: 8px 0 4px; }
+  .done .t1 { font-size: 21px; font-weight: 800; }
+  .done .t2 { color: #71857a; font-size: 14.5px; margin-top: 5px; line-height: 1.6; }
+  .warnbox { margin-top: 12px; padding: 11px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; display: none; }
+  .warnbox.near { background: #fdf3e0; color: #92600f; display: block; }
+  .warnbox.over { background: #fde8e8; color: #b02a30; display: block; }
+  .gear { position: fixed; right: 14px; bottom: 12px; color: rgba(255,255,255,.65); font-size: 12.5px; background: none; border: none; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="kiosk">
+  <div class="brand">HOJA <span>HR</span> · Time Clock</div>
+  <div class="store" id="storeName"></div>
+  <div class="clock" id="clock">--:--</div>
+  <div class="date" id="dateLine"></div>
+
+  <div id="pinView">
+    <div style="font-size:15px;color:#40534a">Enter your PIN 輸入你的打卡 PIN</div>
+    <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+    <div class="pad" id="pad"></div>
+    <div class="msg" id="pinMsg"></div>
+    <div class="queue" id="queueMsg"></div>
+  </div>
+
+  <div class="emp" id="empView">
+    <div class="avatar" id="empAvatar"></div>
+    <div class="nm" id="empName"></div>
+    <div class="st" id="empStatus"></div>
+    <button class="bigbtn in" id="punchBtn" onclick="doPunch()">Clock In 上班打卡</button>
+    <br><button class="cancel" onclick="resetAll()">← Not you? 不是我</button>
+  </div>
+
+  <div class="done" id="doneView">
+    <div class="tick">✅</div>
+    <div class="t1" id="doneTitle"></div>
+    <div class="t2" id="doneSub"></div>
+    <div class="warnbox" id="warnBox"></div>
+  </div>
+</div>
+<button class="gear" onclick="setStore()">⚙ 設定分店</button>
+
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbxX7FBeWdGhgeHvNIXPkEEzI1ah11xYEwbPAEIIYHTUxHoKCwuRcOBrxybjSzKHs2yd/exec';
+const COLORS = ['#f16822','#25bb74','#d1541a','#1e9e5f','#e8862e','#3fa46a','#b84a12','#2e7d5b','#f08a3c','#5d8a72'];
+let store = new URLSearchParams(location.search).get('store') || localStorage.getItem('hr_kiosk_store') || '';
+let pin = '', emp = null, empState = null;
+
+function setStore(){
+  const s = prompt('這台平板是哪一間店？輸入：一店 / 二店 / 三店', store || '一店');
+  if(s && ['一店','二店','三店'].includes(s.trim())){ store = s.trim(); localStorage.setItem('hr_kiosk_store', store); renderStore(); }
+}
+function renderStore(){ document.getElementById('storeName').textContent = store ? (store + ' · 打卡機') : '⚠ 尚未設定分店（點右下角設定）'; }
+function tick(){
+  const now = new Date();
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  const dfmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+  document.getElementById('clock').textContent = fmt.format(now);
+  document.getElementById('dateLine').textContent = dfmt.format(now) + ' · Toronto';
+}
+setInterval(tick, 1000); tick(); renderStore();
+
+const pad = document.getElementById('pad');
+['1','2','3','4','5','6','7','8','9','C','0','⌫'].forEach(k=>{
+  const b = document.createElement('button');
+  b.textContent = k; if(k==='C'||k==='⌫') b.className='fn';
+  b.onclick = ()=> key(k);
+  pad.appendChild(b);
+});
+function key(k){
+  document.getElementById('pinMsg').textContent = '';
+  if(k==='C') pin = '';
+  else if(k==='⌫') pin = pin.slice(0,-1);
+  else if(pin.length < 4) pin += k;
+  document.querySelectorAll('#dots i').forEach((d,i)=> d.className = i < pin.length ? 'on' : '');
+  if(pin.length === 4) verifyPin();
+}
+async function verifyPin(){
+  try {
+    const r = await fetch(API + '?action=kiosk&kpin=' + pin);
+    const d = await r.json();
+    if(!d.ok){ document.getElementById('pinMsg').textContent = 'PIN 不正確，請再試一次'; pin=''; key('C'); return; }
+    emp = d.employee; empState = d;
+    showEmp();
+  } catch(e){
+    document.getElementById('pinMsg').textContent = '連線失敗，請檢查網路後再試';
+    pin=''; document.querySelectorAll('#dots i').forEach(d=>d.className='');
+  }
+}
+function colorFor(name){ let h=0; for(const c of name) h=(h*31+c.charCodeAt(0))>>>0; return COLORS[h%COLORS.length]; }
+function showEmp(){
+  document.getElementById('pinView').style.display = 'none';
+  document.getElementById('doneView').style.display = 'none';
+  const v = document.getElementById('empView'); v.style.display = 'block';
+  const av = document.getElementById('empAvatar');
+  av.style.background = colorFor(emp.name);
+  av.textContent = emp.name.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
+  document.getElementById('empName').textContent = emp.name;
+  const btn = document.getElementById('punchBtn');
+  if(empState.clockedIn){
+    document.getElementById('empStatus').textContent = '目前在班中 · Clocked in since ' + empState.since.slice(11,16);
+    btn.textContent = 'Clock Out 下班打卡'; btn.className = 'bigbtn out';
+  } else {
+    document.getElementById('empStatus').textContent = '目前未打卡 · 本週已累積 ' + empState.weekHours + ' 小時';
+    btn.textContent = 'Clock In 上班打卡'; btn.className = 'bigbtn in';
+  }
+}
+function torontoNowStr(){
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false }).formatToParts(new Date());
+  const g = t => parts.find(p=>p.type===t).value;
+  return `${g('year')}-${g('month')}-${g('day')} ${g('hour')}:${g('minute')}:${g('second')}`;
+}
+async function doPunch(){
+  const type = empState.clockedIn ? 'OUT' : 'IN';
+  const btn = document.getElementById('punchBtn');
+  btn.textContent = '處理中…'; btn.disabled = true;
+  try {
+    const r = await fetch(API, { method: 'POST', body: JSON.stringify({ action: 'punch', kpin: pin, type }) });
+    const d = await r.json();
+    if(!d.ok){ alert(d.error === 'already clocked in' ? '你已經打過上班卡了' : (d.error === 'not clocked in' ? '你還沒有打上班卡' : '打卡失敗：' + d.error)); resetAll(); return; }
+    showDone(d);
+  } catch(e){
+    // offline: queue locally
+    const q = JSON.parse(localStorage.getItem('hr_punch_queue') || '[]');
+    q.push({ kpin: pin, type, clientTs: torontoNowStr(), store });
+    localStorage.setItem('hr_punch_queue', JSON.stringify(q));
+    showDone({ type, ts: torontoNowStr(), weekHours: null, offline: true });
+    renderQueue();
+  }
+}
+function showDone(d){
+  document.getElementById('empView').style.display = 'none';
+  const v = document.getElementById('doneView'); v.style.display = 'block';
+  document.getElementById('doneTitle').textContent = (d.type === 'IN' ? '上班打卡成功 ✓' : '下班打卡成功 ✓') + (d.offline ? '（離線暫存）' : '');
+  document.getElementById('doneSub').innerHTML = emp.name + ' · ' + d.ts.slice(0,16) +
+    (d.weekHours !== null && d.weekHours !== undefined ? '<br>本週累積工時：' + d.weekHours + ' 小時' + (d.cap ? '（上限 ' + d.cap + 'h）' : '') : '<br>網路恢復後會自動送出');
+  const wb = document.getElementById('warnBox');
+  wb.className = 'warnbox';
+  if(d.warn === 'near'){ wb.className = 'warnbox near'; wb.textContent = '⚠ 本週工時接近上限（' + d.cap + 'h），請留意排班'; }
+  if(d.warn === 'over'){ wb.className = 'warnbox over'; wb.textContent = '⛔ 本週工時已超過上限（' + d.cap + 'h），請通知店長'; }
+  setTimeout(resetAll, 4200);
+}
+function resetAll(){
+  pin = ''; emp = null; empState = null;
+  document.querySelectorAll('#dots i').forEach(d=>d.className='');
+  document.getElementById('empView').style.display = 'none';
+  document.getElementById('doneView').style.display = 'none';
+  document.getElementById('pinView').style.display = 'block';
+  const btn = document.getElementById('punchBtn'); btn.disabled = false;
+}
+function renderQueue(){
+  const q = JSON.parse(localStorage.getItem('hr_punch_queue') || '[]');
+  document.getElementById('queueMsg').textContent = q.length ? ('📥 有 ' + q.length + ' 筆離線打卡待送出') : '';
+}
+async function flushQueue(){
+  const q = JSON.parse(localStorage.getItem('hr_punch_queue') || '[]');
+  if(!q.length) return;
+  const rest = [];
+  for(const item of q){
+    try {
+      const r = await fetch(API, { method: 'POST', body: JSON.stringify({ action: 'punch', kpin: item.kpin, type: item.type, method: 'kiosk-offline', clientTs: item.clientTs }) });
+      const d = await r.json();
+      if(!d.ok) rest.push(item);
+    } catch(e){ rest.push(item); }
+  }
+  localStorage.setItem('hr_punch_queue', JSON.stringify(rest));
+  renderQueue();
+}
+window.addEventListener('online', flushQueue);
+flushQueue(); renderQueue();
+</script>
+</body>
+</html>

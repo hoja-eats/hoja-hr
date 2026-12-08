@@ -126,7 +126,7 @@
       <a id="nav-dash" class="active" onclick="show('dash')">🏠 <span>Dashboard 總覽</span></a>
       <a id="nav-team" onclick="show('team')">👥 <span>Team 團隊</span></a>
       <a class="disabled">🗓️ <span>Schedule 排班</span><span class="tag">Phase 3</span></a>
-      <a class="disabled">⏰ <span>Time Clock 打卡</span><span class="tag">Phase 2</span></a>
+      <a id="nav-clock" onclick="show('clock')">⏰ <span>Time Clock 打卡</span></a>
       <a id="nav-exp" onclick="show('exp')">📤 <span>Exports 匯出中心</span></a>
     </nav>
     <div class="side-foot">Prototype v0.1<br>資料：雲端人事資料庫（即時同步）</div>
@@ -143,6 +143,13 @@
         <div class="roster" id="roster"></div>
       </section>
       <section id="view-detail" style="display:none"></section>
+      
+      <section id="view-clock" style="display:none">
+        <div class="panel"><h2>Currently in 目前在班 <small id="inNowCount"></small></h2><div id="inNow"></div></div>
+        <div class="panel"><h2>Today's punches 今日打卡紀錄 <small id="todayDate"></small></h2><div id="todayPunches"></div></div>
+        <div class="panel"><h2>This week's hours 本週工時 <small>週日–週六 · 上限警示</small></h2><div id="weekHours"></div></div>
+        <div class="panel"><h2>Kiosk 打卡機</h2><div class="note">店內平板開啟打卡頁（clock.html），右下角設定分店一次即可。員工用自己的 4 位 PIN 打卡。</div></div>
+      </section>
       <section id="view-exp" style="display:none">
         <div class="panel">
           <h2>Exports 匯出中心 <small>格式比照 Kalon / Manulife 現行表格</small></h2>
@@ -261,13 +268,15 @@ function openDetail(i){
     </div>`;
 }
 function show(v){
-  ['dash','team','detail','exp'].forEach(x=>document.getElementById('view-'+x).style.display = x===v?'block':'none');
+  ['dash','team','detail','exp','clock'].forEach(x=>document.getElementById('view-'+x).style.display = x===v?'block':'none');
   document.getElementById('nav-dash').classList.toggle('active', v==='dash');
   document.getElementById('nav-team').classList.toggle('active', v==='team'||v==='detail');
   document.getElementById('nav-exp').classList.toggle('active', v==='exp');
-  const titles={dash:'Dashboard <small>總覽</small>', team:'Team <small>團隊</small>', detail:'Team <small>員工詳情</small>', exp:'Exports <small>匯出中心</small>'};
+  document.getElementById('nav-clock').classList.toggle('active', v==='clock');
+  const titles={dash:'Dashboard <small>總覽</small>', team:'Team <small>團隊</small>', detail:'Team <small>員工詳情</small>', exp:'Exports <small>匯出中心</small>', clock:'Time Clock <small>打卡</small>'};
   document.getElementById('pageTitle').innerHTML = titles[v];
   if(v==='team') renderTeam();
+  if(v==='clock') loadClock();
 }
 function onSearch(){ query = document.getElementById('q').value.trim().toLowerCase(); if(query){ show('team'); } renderTeam(); }
 
@@ -296,6 +305,21 @@ async function saveEdit(id){
   const d = await apiPost({ action: 'update', id, fields });
   if(d.ok){ closeEdit(); const pin = sessionStorage.getItem('hr_pin'); const r = await fetch(API+'?pin='+pin); const dd = await r.json(); PEOPLE = dd.employees.map(normalize); renderDash(); show('team'); }
   else alert('儲存失敗：' + (d.error||''));
+}
+
+async function loadClock(){
+  const pin = sessionStorage.getItem('hr_pin');
+  document.getElementById('todayPunches').innerHTML = '<div class="empty">Loading… 載入中</div>';
+  try {
+    const r = await fetch(API + '?action=today&pin=' + encodeURIComponent(pin));
+    const d = await r.json();
+    if(!d.ok){ document.getElementById('todayPunches').innerHTML = '<div class="empty">載入失敗</div>'; return; }
+    document.getElementById('todayDate').textContent = d.date;
+    document.getElementById('inNowCount').textContent = d.inNow.length + ' 人';
+    document.getElementById('inNow').innerHTML = d.inNow.length ? d.inNow.map(p=>`<span class="pill" style="font-size:13px;padding:6px 13px;margin:0 6px 6px 0">${p.name} · ${p.store} · ${String(p.since).slice(11,16)} 起</span>`).join('') : '<div class="note">目前沒有人在班</div>';
+    document.getElementById('todayPunches').innerHTML = d.punches.length ? d.punches.map(p=>`<div class="mini-row"><div>${p.name}<div class="psub">${p.store}${p.method==='manager-edit'||p.method==='manager'?' · 店長補登/修改':''}${p.note?' · '+p.note:''}</div></div><div class="when">${String(p.ts).slice(11,16)} · ${p.type==='IN'?'上班 IN':'下班 OUT'}</div></div>`).join('') : '<div class="empty">今天還沒有打卡紀錄</div>';
+    document.getElementById('weekHours').innerHTML = d.week.length ? d.week.map(w=>`<div class="mini-row"><div>${w.name}<div class="psub">${w.store}${w.cap?' · 上限 '+w.cap+'h/週':''}</div></div><div class="when" style="${w.warn==='over'?'color:#b02a30;font-weight:700':(w.warn==='near'?'color:#92600f;font-weight:700':'')}">${w.weekHours} h${w.warn==='over'?' ⛔ 超過上限':(w.warn==='near'?' ⚠ 接近上限':'')}</div></div>`).join('') : '<div class="empty">本週尚無工時</div>';
+  } catch(e){ document.getElementById('todayPunches').innerHTML = '<div class="empty">連線失敗</div>'; }
 }
 </script>
 </body>
