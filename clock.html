@@ -59,7 +59,17 @@
     <div class="nm" id="empName"></div>
     <div class="st" id="empStatus"></div>
     <button class="bigbtn in" id="punchBtn" onclick="doPunch()">Clock In 上班打卡</button>
+    <button class="bigbtn" style="background:#0c3b2e;margin-top:10px" onclick="openSched()">📅 My Schedule 本週班表</button>
     <br><button class="cancel" onclick="resetAll()">← Not you? 不是我</button>
+  </div>
+
+  
+  <div class="emp" id="schedView" style="text-align:left">
+    <div class="nm" style="text-align:center;font-size:19px">My Schedule 我的班表</div>
+    <div id="myShifts" style="margin-top:12px"></div>
+    <div style="font-weight:800;margin:16px 0 6px">Open shifts 可撿的班</div>
+    <div id="openSwaps"></div>
+    <div style="text-align:center"><button class="cancel" onclick="backToEmp()">← Back 返回</button></div>
   </div>
 
   <div class="done" id="doneView">
@@ -175,6 +185,7 @@ function resetAll(){
   pin = ''; emp = null; empState = null;
   document.querySelectorAll('#dots i').forEach(d=>d.className='');
   document.getElementById('empView').style.display = 'none';
+  document.getElementById('schedView').style.display = 'none';
   document.getElementById('doneView').style.display = 'none';
   document.getElementById('pinView').style.display = 'block';
   const btn = document.getElementById('punchBtn'); btn.disabled = false;
@@ -199,6 +210,48 @@ async function flushQueue(){
 }
 window.addEventListener('online', flushQueue);
 flushQueue(); renderQueue();
+
+async function openSched(){
+  document.getElementById('empView').style.display = 'none';
+  const v = document.getElementById('schedView'); v.style.display = 'block';
+  document.getElementById('myShifts').innerHTML = '<div style="color:#71857a">Loading… 載入中</div>';
+  try {
+    const r = await fetch(API + '?action=myschedule&kpin=' + pin);
+    const d = await r.json();
+    if(!d.ok){ document.getElementById('myShifts').textContent = '載入失敗'; return; }
+    const posted = {};
+    (d.mySwaps || []).forEach(w => { if(w.status === 'open' || w.status === 'claimed') posted[w.shiftId] = w.status; });
+    document.getElementById('myShifts').innerHTML = d.shifts.length ? d.shifts.map(s =>
+      `<div style="border:1px solid #e3e8e4;border-radius:10px;padding:9px 12px;margin-bottom:7px;display:flex;justify-content:space-between;align-items:center">
+        <div><b>${s.date.slice(5)}</b> ${s.start}–${s.end}<div style="color:#71857a;font-size:12.5px">${s.role || ''}</div></div>
+        ${posted[s.shiftId] ? '<span style="color:#92600f;font-size:13px;font-weight:700">已放班' + (posted[s.shiftId]==='claimed' ? '·待店長核准' : '') + '</span>'
+          : `<button onclick="postSwap('${s.shiftId}')" style="padding:8px 13px;border:1px solid #f16822;color:#f16822;background:#fff;border-radius:9px;font-weight:700;cursor:pointer">放班</button>`}
+      </div>`).join('') : '<div style="color:#71857a">未來兩週尚無已發佈的班</div>';
+    document.getElementById('openSwaps').innerHTML = d.openSwaps.length ? d.openSwaps.map(w =>
+      `<div style="border:1px solid #e3e8e4;border-radius:10px;padding:9px 12px;margin-bottom:7px;display:flex;justify-content:space-between;align-items:center">
+        <div><b>${String(w.date).slice(5)}</b> ${w.start}–${w.end}<div style="color:#71857a;font-size:12.5px">${w.name} · ${w.role || ''}</div></div>
+        <button onclick="claimSwap('${w.swapId}')" style="padding:8px 13px;border:none;background:#25bb74;color:#fff;border-radius:9px;font-weight:700;cursor:pointer">撿班</button>
+      </div>`).join('') : '<div style="color:#71857a">目前沒有同事放班</div>';
+  } catch(e){ document.getElementById('myShifts').textContent = '連線失敗'; }
+}
+async function postSwap(shiftId){
+  if(!confirm('確定要把這個班放出來給同事撿？')) return;
+  const r = await fetch(API, { method: 'POST', body: JSON.stringify({ action: 'swap_post', kpin: pin, shiftId }) });
+  const d = await r.json();
+  if(!d.ok) alert('放班失敗：' + d.error);
+  openSched();
+}
+async function claimSwap(swapId){
+  if(!confirm('確定要撿這個班？店長核准後班表就會改成你。')) return;
+  const r = await fetch(API, { method: 'POST', body: JSON.stringify({ action: 'swap_claim', kpin: pin, swapId }) });
+  const d = await r.json();
+  alert(d.ok ? '已申請撿班，等店長核准' : '撿班失敗：' + d.error);
+  openSched();
+}
+function backToEmp(){
+  document.getElementById('schedView').style.display = 'none';
+  showEmp();
+}
 </script>
 </body>
 </html>
