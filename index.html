@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HOJA HR — Team</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang TC", "Microsoft JhengHei", sans-serif; background: #f7f7f4; color: #22312a; }
+  /* ===== Layout: Homebase-style dark sidebar ===== */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar { width: 232px; background: #0c3b2e; color: #cfe4da; position: fixed; top: 0; bottom: 0; left: 0; display: flex; flex-direction: column; z-index: 20; }
+  .logo { padding: 20px 20px 14px; font-size: 20px; font-weight: 700; color: #fff; letter-spacing: .3px; }
+  .logo span { color: #f16822; }
+  .logo small { display: block; font-size: 11px; font-weight: 400; color: #8fb3a4; margin-top: 2px; }
+  .nav { padding: 8px 10px; flex: 1; }
+  .nav a { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: 8px; color: #cfe4da; text-decoration: none; font-size: 14.5px; margin-bottom: 2px; cursor: pointer; }
+  .nav a:hover { background: #155743; color: #fff; }
+  .nav a.active { background: #f16822; color: #fff; font-weight: 600; }
+  .nav a.disabled { opacity: .45; cursor: default; }
+  .nav a .tag { margin-left: auto; font-size: 10px; background: #155743; color: #a9cdbd; padding: 2px 7px; border-radius: 20px; }
+  .nav a.active .tag { background: rgba(255,255,255,.25); color: #fff; }
+  .side-foot { padding: 14px 20px; font-size: 11.5px; color: #7ba392; border-top: 1px solid #155743; }
+  .main { margin-left: 232px; flex: 1; min-width: 0; }
+  /* ===== Topbar ===== */
+  .topbar { background: #fff; border-bottom: 1px solid #e3e8e4; padding: 14px 28px; display: flex; align-items: center; gap: 16px; position: sticky; top: 0; z-index: 10; }
+  .topbar h1 { font-size: 20px; font-weight: 700; }
+  .topbar h1 small { font-size: 12.5px; color: #71857a; font-weight: 400; margin-left: 6px; }
+  .search { margin-left: auto; position: relative; }
+  .search input { width: 300px; padding: 9px 14px 9px 36px; border: 1px solid #d5ddd8; border-radius: 8px; font-size: 14px; background: #fbfcfb; outline: none; }
+  .search input:focus { border-color: #f16822; background: #fff; box-shadow: 0 0 0 3px rgba(241,104,34,.18); }
+  .search::before { content: "🔍"; position: absolute; left: 11px; top: 9px; font-size: 13px; opacity: .55; }
+  .content { padding: 24px 28px 48px; max-width: 1080px; }
+  /* ===== Dashboard cards ===== */
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 22px; }
+  .card { background: #fff; border: 1px solid #e3e8e4; border-radius: 12px; padding: 18px 20px; }
+  .card .num { font-size: 30px; font-weight: 700; color: #0c3b2e; }
+  .card .lbl { font-size: 13px; color: #61756b; margin-top: 2px; }
+  .card .sub { font-size: 12px; color: #9db3a8; margin-top: 6px; }
+  .panel { background: #fff; border: 1px solid #e3e8e4; border-radius: 12px; padding: 20px 22px; margin-bottom: 18px; }
+  .panel h2 { font-size: 15.5px; font-weight: 700; margin-bottom: 12px; }
+  .panel h2 small { color: #9db3a8; font-weight: 400; font-size: 12px; margin-left: 6px; }
+  .mini-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #eef2ef; font-size: 14px; }
+  .mini-row:last-child { border-bottom: none; }
+  .mini-row .when { margin-left: auto; color: #9db3a8; font-size: 12.5px; }
+  /* ===== Team tabs + roster (Homebase Team page) ===== */
+  .tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tabs button { border: 1px solid #d5ddd8; background: #fff; color: #40534a; padding: 8px 16px; border-radius: 20px; font-size: 13.5px; cursor: pointer; }
+  .tabs button.on { background: #f16822; border-color: #f16822; color: #fff; font-weight: 600; }
+  .roster { background: #fff; border: 1px solid #e3e8e4; border-radius: 12px; overflow: hidden; }
+  .prow { display: flex; align-items: center; gap: 14px; padding: 13px 20px; border-bottom: 1px solid #eef2ef; cursor: pointer; }
+  .prow:hover { background: #fdf3ec; }
+  .prow:last-child { border-bottom: none; }
+  .avatar { width: 42px; height: 42px; border-radius: 50%; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; flex-shrink: 0; }
+  .avatar.sm { width: 34px; height: 34px; font-size: 13px; }
+  .avatar.lg { width: 64px; height: 64px; font-size: 24px; }
+  .pname { font-size: 15px; font-weight: 600; }
+  .psub { font-size: 12.5px; color: #71857a; margin-top: 1px; }
+  .pright { margin-left: auto; text-align: right; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .dot.g { background: #25bb74; } .dot.gr { background: #c3cfc9; } .dot.a { background: #e8a13a; }
+  .stxt { font-size: 13px; color: #40534a; }
+  .pill { display: inline-block; font-size: 11px; padding: 2px 9px; border-radius: 20px; background: #fdeee3; color: #d1541a; margin-left: 8px; vertical-align: 1px; }
+  .pill.dep { background: #eef2ef; color: #61756b; }
+  .empty { padding: 42px; text-align: center; color: #9db3a8; font-size: 14px; }
+  /* ===== Employee detail ===== */
+  .back { color: #f16822; font-size: 14px; cursor: pointer; margin-bottom: 14px; display: inline-block; }
+  .dhead { display: flex; gap: 18px; align-items: center; margin-bottom: 6px; }
+  .dhead .pname { font-size: 22px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 28px; }
+  .field { padding: 9px 0; border-bottom: 1px solid #f3ece5; }
+  .field .k { font-size: 11.5px; color: #9db3a8; text-transform: uppercase; letter-spacing: .4px; }
+  .field .v { font-size: 14.5px; margin-top: 2px; }
+  .note { font-size: 13.5px; color: #40534a; line-height: 1.65; }
+  /* ===== Exports ===== */
+  .exp { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid #f3ece5; }
+  .exp:last-child { border-bottom: none; }
+  .exp .t { font-weight: 600; font-size: 14.5px; }
+  .exp .d { font-size: 12.5px; color: #71857a; }
+  .exp button { margin-left: auto; background: #f16822; color: #fff; border: none; padding: 8px 18px; border-radius: 8px; font-size: 13.5px; cursor: pointer; opacity: .45; }
+  @media (max-width: 760px) {
+    .sidebar { width: 64px; } .sidebar .logo div, .sidebar .logo small, .nav a span, .nav a .tag, .side-foot { display: none; }
+    .main { margin-left: 64px; } .search input { width: 150px; } .content { padding: 16px; }
+  }
+
+  /* ===== Login (Homebase-style) ===== */
+  .login-wrap { position: fixed; inset: 0; background: #0c3b2e; display: flex; align-items: center; justify-content: center; z-index: 50; }
+  .login-card { background: #fff; border-radius: 16px; padding: 34px 36px; width: 340px; max-width: 92vw; text-align: center; box-shadow: 0 18px 50px rgba(0,0,0,.35); }
+  .login-card .lg { font-size: 26px; font-weight: 800; color: #22312a; }
+  .login-card .lg span { color: #f16822; }
+  .login-card p { color: #71857a; font-size: 13px; margin: 6px 0 20px; }
+  .login-card select, .login-card input { width: 100%; padding: 12px 14px; border: 1px solid #d5ddd8; border-radius: 9px; font-size: 15px; margin-bottom: 12px; outline: none; background: #fbfcfb; }
+  .login-card select:focus, .login-card input:focus { border-color: #f16822; box-shadow: 0 0 0 3px rgba(241,104,34,.18); }
+  .login-card button { width: 100%; padding: 12px; background: #f16822; color: #fff; border: none; border-radius: 9px; font-size: 15.5px; font-weight: 700; cursor: pointer; }
+  .login-card button:hover { background: #d1541a; }
+  .login-err { color: #c0272d; font-size: 13px; min-height: 18px; margin-top: 10px; }
+  .editbtn { background: #25bb74; color: #fff; border: none; padding: 8px 18px; border-radius: 8px; font-size: 13.5px; font-weight: 600; cursor: pointer; margin-left: auto; }
+  .modal { position: fixed; inset: 0; background: rgba(12,40,30,.5); display: flex; align-items: center; justify-content: center; z-index: 60; }
+  .modal-card { background: #fff; border-radius: 14px; padding: 26px 28px; width: 460px; max-width: 94vw; max-height: 88vh; overflow: auto; }
+  .modal-card h3 { font-size: 17px; margin-bottom: 16px; }
+  .modal-card label { display: block; font-size: 12px; color: #71857a; margin: 10px 0 4px; text-transform: uppercase; letter-spacing: .4px; }
+  .modal-card input, .modal-card select, .modal-card textarea { width: 100%; padding: 9px 12px; border: 1px solid #d5ddd8; border-radius: 8px; font-size: 14px; outline: none; }
+  .modal-card .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  .modal-card .actions { display: flex; gap: 10px; margin-top: 20px; }
+  .modal-card .actions button { flex: 1; padding: 11px; border-radius: 8px; border: none; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+  .btn-save { background: #f16822; color: #fff; } .btn-cancel { background: #eef2ef; color: #40534a; }
+</style>
+</head>
+<body>
+
+<div class="login-wrap" id="loginWrap">
+  <div class="login-card">
+    <div class="lg">HOJA <span>HR</span></div>
+    <p>人事管理系統 · Sign in with your PIN</p>
+    <select id="loginUser"></select>
+    <input id="loginPin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN (4 digits)">
+    <button onclick="doLogin()">Log In 登入</button>
+    <div class="login-err" id="loginErr"></div>
+  </div>
+</div>
+<div id="editModal"></div>
+<div class="app" id="appRoot" style="display:none">
+  <aside class="sidebar">
+    <div class="logo"><div>HOJA <span>HR</span></div><small>人事管理系統</small></div>
+    <nav class="nav">
+      <a id="nav-dash" class="active" onclick="show('dash')">🏠 <span>Dashboard 總覽</span></a>
+      <a id="nav-team" onclick="show('team')">👥 <span>Team 團隊</span></a>
+      <a class="disabled">🗓️ <span>Schedule 排班</span><span class="tag">Phase 3</span></a>
+      <a class="disabled">⏰ <span>Time Clock 打卡</span><span class="tag">Phase 2</span></a>
+      <a id="nav-exp" onclick="show('exp')">📤 <span>Exports 匯出中心</span></a>
+    </nav>
+    <div class="side-foot">Prototype v0.1<br>資料：雲端人事資料庫（即時同步）</div>
+  </aside>
+  <div class="main">
+    <div class="topbar">
+      <h1 id="pageTitle">Dashboard <small>總覽</small></h1>
+      <div class="search"><input id="q" type="text" placeholder="Search team members… 搜尋員工" oninput="onSearch()"></div>
+    </div>
+    <div class="content">
+      <section id="view-dash"></section>
+      <section id="view-team" style="display:none">
+        <div class="tabs" id="tabs"></div>
+        <div class="roster" id="roster"></div>
+      </section>
+      <section id="view-detail" style="display:none"></section>
+      <section id="view-exp" style="display:none">
+        <div class="panel">
+          <h2>Exports 匯出中心 <small>格式比照 Kalon / Manulife 現行表格</small></h2>
+          <div class="exp"><div><div class="t">Payroll 名單</div><div class="d">每期給會計師的員工名單（姓名、時薪、FIRST DAY、SIN）</div></div><button>即將推出</button></div>
+          <div class="exp"><div><div class="t">T4 名單</div><div class="d">年底 T4 核對用，四家公司分開</div></div><button>即將推出</button></div>
+          <div class="exp"><div><div class="t">保險 Census</div><div class="d">Manulife 團保報價格式</div></div><button>即將推出</button></div>
+          <div class="exp"><div><div class="t">小費名單</div><div class="d">三店小費分配名單與 Share%</div></div><button>即將推出</button></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<script>
+
+const API = 'https://script.google.com/macros/s/AKfycbxX7FBeWdGhgeHvNIXPkEEzI1ah11xYEwbPAEIIYHTUxHoKCwuRcOBrxybjSzKHs2yd/exec';
+let ME = null, PEOPLE = [];
+const USERS = ['Erica','小芸','Bill','Melody','Ike','Elsa','Kimberly','Andy'];
+document.getElementById('loginUser').innerHTML = USERS.map(u=>`<option>${u}</option>`).join('');
+async function doLogin(){
+  const pin = document.getElementById('loginPin').value.trim();
+  document.getElementById('loginErr').textContent = '';
+  try {
+    const r = await fetch(API + '?pin=' + encodeURIComponent(pin));
+    const d = await r.json();
+    if(!d.ok) { document.getElementById('loginErr').textContent = 'PIN 不正確，請再試一次'; return; }
+    ME = d.user; PEOPLE = d.employees.map(normalize);
+    sessionStorage.setItem('hr_pin', pin);
+    document.getElementById('loginWrap').style.display = 'none';
+    document.getElementById('appRoot').style.display = 'flex';
+    
+  } catch(e) { document.getElementById('loginErr').textContent = '連線失敗，請檢查網路'; }
+}
+function normalize(e){
+  return { id: e.id, last: e.last, first: e.first, store: e.primaryStore,
+    others: e.otherStores ? String(e.otherStores).split('、').filter(Boolean) : [],
+    title: e.title || '', rate: e.rate === '' ? null : e.rate, fd: e.firstDay || '', ld: e.lastDay || '',
+    status: e.status, hasSin: e.hasSin !== undefined ? e.hasSin : !!e.sin, sin: e.sin || '',
+    dob: e.dob || '', gender: e.gender || '', email: e.email || '', phone: e.phone || '', notes: e.notes || '' };
+}
+async function apiPost(payload){
+  const pin = sessionStorage.getItem('hr_pin');
+  const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ pin }, payload)) });
+  return r.json();
+}
+
+const COLORS = ['#f16822','#25bb74','#d1541a','#1e9e5f','#e8862e','#3fa46a','#b84a12','#2e7d5b','#f08a3c','#5d8a72'];
+function colorFor(p){ let h=0; const s=p.last+p.first; for(const c of s) h=(h*31+c.charCodeAt(0))>>>0; return COLORS[h%COLORS.length]; }
+function initials(p){ const a=(p.first||' ').split(/[\s-]+/).filter(Boolean); const ini=a.slice(0,2).map(w=>w[0]).join(''); return ini.toUpperCase(); }
+function nameOf(p){ return p.last + ' ' + p.first; }
+const STORE_ZH = {'一店':'Store 1 · FMP','二店':'Store 2 · Lamb','三店':'Store 3 · DT','總公司':'Head Office'};
+let curTab='全部', query='';
+const TABS=['全部','一店','二店','三店','總公司','已離職'];
+function statusDot(s){ return s==='Active'?'<span class="dot g"></span>':(s==='On Leave'?'<span class="dot a"></span>':'<span class="dot gr"></span>'); }
+function filtered(){
+  return PEOPLE.filter(p=>{
+    if(curTab==='已離職' && p.status!=='Departed') return false;
+    if(TABS.includes(curTab) && curTab!=='全部' && curTab!=='已離職' && p.store!==curTab) return false;
+    if(query && !(nameOf(p).toLowerCase().includes(query) || (p.title||'').toLowerCase().includes(query))) return false;
+    return true;
+  }).sort((a,b)=> (a.status==='Departed')-(b.status==='Departed') || a.store.localeCompare(b.store) || nameOf(a).localeCompare(nameOf(b)));
+}
+function renderTabs(){
+  document.getElementById('tabs').innerHTML = TABS.map(t=>{
+    const n = t==='全部'?PEOPLE.length : t==='已離職'?PEOPLE.filter(p=>p.status==='Departed').length : PEOPLE.filter(p=>p.store===t).length;
+    return `<button class="${t===curTab?'on':''}" onclick="curTab='${t}';renderTeam()">${t} (${n})</button>`;
+  }).join('');
+}
+function rowHTML(p){
+  const idx = PEOPLE.indexOf(p);
+  return `<div class="prow" onclick="openDetail(${idx})">
+    <div class="avatar" style="background:${colorFor(p)}">${initials(p)}</div>
+    <div><div class="pname">${nameOf(p)}${p.status==='Departed'?'<span class="pill dep">已離職</span>':''}</div>
+    <div class="psub">${p.title||'—'} · ${STORE_ZH[p.store]||p.store}${p.others.length?' + '+p.others.join('、'):''}</div></div>
+    <div class="pright"><div class="stxt">${statusDot(p.status)}${p.status}</div>
+    <div class="psub">${p.fd?'Hired '+p.fd:''}${p.ld?' · Left '+p.ld:''}</div></div></div>`;
+}
+function renderTeam(){
+  renderTabs();
+  const list = filtered();
+  document.getElementById('roster').innerHTML = list.length ? list.map(rowHTML).join('') : '<div class="empty">No team members found 找不到符合的員工</div>';
+}
+function renderDash(){
+  const act = PEOPLE.filter(p=>p.status==='Active').length;
+  const dep = PEOPLE.filter(p=>p.status==='Departed').length;
+  const byStore = s => PEOPLE.filter(p=>p.store===s && p.status==='Active').length;
+  const recent = [...PEOPLE].filter(p=>p.fd).sort((a,b)=>b.fd.localeCompare(a.fd)).slice(0,5);
+  const left = [...PEOPLE].filter(p=>p.ld).sort((a,b)=>b.ld.localeCompare(a.ld)).slice(0,5);
+  document.getElementById('view-dash').innerHTML = `
+    <div class="cards">
+      <div class="card"><div class="num">${act}</div><div class="lbl">Active employees 在職員工</div><div class="sub">Total records ${PEOPLE.length} 筆（含離職）</div></div>
+      <div class="card"><div class="num">${byStore('一店')} / ${byStore('二店')} / ${byStore('三店')}</div><div class="lbl">一店 / 二店 / 三店 在職人數</div><div class="sub">Head Office 總公司 ${byStore('總公司')} 人</div></div>
+      <div class="card"><div class="num">${dep}</div><div class="lbl">Departed 離職紀錄</div><div class="sub">完整保留，供 T4 / ROE 查核</div></div>
+      <div class="card"><div class="num">${PEOPLE.filter(p=>!p.hasSin).length}</div><div class="lbl">Missing SIN 缺 SIN</div><div class="sub">需補齊才能報稅</div></div>
+    </div>
+    <div class="panel"><h2>Recently joined 最近到職</h2>${recent.map(p=>`<div class="mini-row"><div class="avatar sm" style="background:${colorFor(p)}">${initials(p)}</div><div>${nameOf(p)}<div class="psub">${p.title||''} · ${STORE_ZH[p.store]||p.store}</div></div><div class="when">${p.fd}</div></div>`).join('')}</div>
+    <div class="panel"><h2>Recently departed 最近離職</h2>${left.map(p=>`<div class="mini-row"><div class="avatar sm" style="background:${colorFor(p)}">${initials(p)}</div><div>${nameOf(p)}<div class="psub">${p.title||''} · ${STORE_ZH[p.store]||p.store}</div></div><div class="when">${p.ld}</div></div>`).join('')}</div>`;
+}
+function openDetail(i){
+  const p = PEOPLE[i];
+  show('detail');
+  const f = (k,v)=>`<div class="field"><div class="k">${k}</div><div class="v">${v||'—'}</div></div>`;
+  document.getElementById('view-detail').innerHTML = `
+    <span class="back" onclick="show('team')">← Back to Team 返回名單</span>
+    <div class="panel">
+      <div class="dhead"><div class="avatar lg" style="background:${colorFor(p)}">${initials(p)}</div>
+      <div><div class="pname">${nameOf(p)}</div><div class="psub" style="font-size:14px">${p.title||'—'} · ${STORE_ZH[p.store]||p.store}${p.others.length?'（也屬於：'+p.others.join('、')+'）':''}</div>
+      <div class="psub" style="margin-top:3px">${statusDot(p.status)}${p.status}${p.ld?' · Last day '+p.ld:''}</div></div><button class="editbtn" onclick="openEdit(${i})">✎ Edit 編輯</button></div>
+      <div class="grid">
+        ${f('Hire date 到職日', p.fd)} ${f('Hourly rate 時薪', p.rate?('$'+Number(p.rate).toFixed(2)):'')}
+        ${f('Email', p.email)} ${f('Phone 電話', p.phone)}
+        ${f('Date of birth 生日', p.dob)} ${f('Gender 性別', p.gender)}
+        ${f('SIN', ME && ME.role==='admin' ? (p.sin ? p.sin.replace(/(\d{3})(\d{3})(\d{3})/,'$1 $2 $3') : '⚠ Missing 缺漏') : (p.hasSin?'✓ On file 已建檔':'⚠ Missing 缺漏'))}
+        ${f('Status 狀態', p.status)}
+      </div>
+      ${p.notes?`<h2 style="margin-top:18px;font-size:14px">Notes 備註</h2><div class="note">${p.notes}</div>`:''}
+    </div>`;
+}
+function show(v){
+  ['dash','team','detail','exp'].forEach(x=>document.getElementById('view-'+x).style.display = x===v?'block':'none');
+  document.getElementById('nav-dash').classList.toggle('active', v==='dash');
+  document.getElementById('nav-team').classList.toggle('active', v==='team'||v==='detail');
+  document.getElementById('nav-exp').classList.toggle('active', v==='exp');
+  const titles={dash:'Dashboard <small>總覽</small>', team:'Team <small>團隊</small>', detail:'Team <small>員工詳情</small>', exp:'Exports <small>匯出中心</small>'};
+  document.getElementById('pageTitle').innerHTML = titles[v];
+  if(v==='team') renderTeam();
+}
+function onSearch(){ query = document.getElementById('q').value.trim().toLowerCase(); if(query){ show('team'); } renderTeam(); }
+
+function openEdit(i){
+  const p = PEOPLE[i];
+  const admin = ME.role === 'admin';
+  const ro = k => (admin || ['email','phone','notes'].includes(k)) ? '' : 'disabled';
+  const fld = (label, key, val, type) => `<label>${label}</label><input data-k="${key}" type="${type||'text'}" value="${(val??'').toString().replace(/"/g,'&quot;')}" ${ro(key)}>`;
+  document.getElementById('editModal').innerHTML = `<div class="modal"><div class="modal-card">
+    <h3>Edit 編輯 — ${nameOf(p)}</h3>
+    <div class="row2">${fld('Last name 姓','last',p.last)}${fld('First name 名','first',p.first)}</div>
+    <div class="row2">${fld('Title 職稱','title',p.title)}${fld('Rate 時薪','rate',p.rate,'number')}</div>
+    <div class="row2">${fld('First day 到職日','firstDay',p.fd,'date')}${fld('Last day 離職日','lastDay',p.ld,'date')}</div>
+    <label>Status 狀態</label><select data-k="status" ${ro('status')}><option ${p.status==='Active'?'selected':''}>Active</option><option ${p.status==='Departed'?'selected':''}>Departed</option><option ${p.status==='On Leave'?'selected':''}>On Leave</option><option ${p.status==='Never Started'?'selected':''}>Never Started</option></select>
+    <div class="row2">${fld('Email','email',p.email)}${fld('Phone 電話','phone',p.phone)}</div>
+    ${admin?fld('SIN','sin',p.sin):''}
+    <label>Notes 備註</label><textarea data-k="notes" rows="2">${(p.notes||'').replace(/</g,'&lt;')}</textarea>
+    <div class="actions"><button class="btn-cancel" onclick="closeEdit()">Cancel 取消</button><button class="btn-save" onclick="saveEdit('${p.id}')">Save 儲存</button></div>
+  </div></div>`;
+}
+function closeEdit(){ document.getElementById('editModal').innerHTML=''; }
+async function saveEdit(id){
+  const fields = {};
+  document.querySelectorAll('#editModal [data-k]').forEach(el=>{ fields[el.dataset.k] = el.value; });
+  if(fields.rate !== undefined && fields.rate !== '') fields.rate = parseFloat(fields.rate);
+  const d = await apiPost({ action: 'update', id, fields });
+  if(d.ok){ closeEdit(); const pin = sessionStorage.getItem('hr_pin'); const r = await fetch(API+'?pin='+pin); const dd = await r.json(); PEOPLE = dd.employees.map(normalize); renderDash(); show('team'); }
+  else alert('儲存失敗：' + (d.error||''));
+}
+</script>
+</body>
+</html>
