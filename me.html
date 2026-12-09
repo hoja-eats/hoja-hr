@@ -87,6 +87,17 @@
 
 <script>
 const API = 'https://script.google.com/macros/s/AKfycbxX7FBeWdGhgeHvNIXPkEEzI1ah11xYEwbPAEIIYHTUxHoKCwuRcOBrxybjSzKHs2yd/exec';
+function dispLabel(x){
+  if(!x) return '';
+  var dn = x.displayName || '';
+  if(!dn) return x.name || '';
+  var last = (x.name || '').split(' ')[0] || '';
+  if(!last) return dn;
+  var parts = dn.split(' ');
+  if(parts[parts.length-1].toLowerCase() === last.toLowerCase()) return dn;
+  return dn + ' ' + last.charAt(0).toUpperCase() + last.slice(1).toLowerCase();
+}
+
 let pin = sessionStorage.getItem('hr_emp_pin') || '', DATA = null;
 
 const pad = document.getElementById('pad');
@@ -131,7 +142,7 @@ function render(){
       : `<button class="btn post" onclick="postSwap('${s.shiftId}')">放班</button>`}</div></div>`).join('')
     : '<div class="empty">未來兩週尚無已發佈的班</div>';
   document.getElementById('openSwaps').innerHTML = d.openSwaps.length ? d.openSwaps.map(w =>
-    `<div class="card"><div class="row"><div><b>${String(w.date).slice(5)}（${wdOf(w.date)}）</b> ${w.start}–${w.end}<div class="sub">${w.displayName || w.name} · ${w.role || ''}</div></div>
+    `<div class="card"><div class="row"><div><b>${String(w.date).slice(5)}（${wdOf(w.date)}）</b> ${w.start}–${w.end}<div class="sub">${dispLabel(w)} · ${w.role || ''}</div></div>
     <button class="btn pick" onclick="claimSwap('${w.swapId}')">撿班</button></div></div>`).join('')
     : '<div class="empty">目前沒有同事放班</div>';
   const stTxt = { pending: ['待核准','pending'], approved: ['已核准','approved'], rejected: ['已拒絕','rejected'] };
