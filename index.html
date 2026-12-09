@@ -145,7 +145,8 @@
       <div><label>Start 開始</label><input type="time" id="sf_start" value="11:00"></div>
       <div><label>End 結束</label><input type="time" id="sf_end" value="21:00"></div>
     </div>
-    <label>Status 狀態</label><select id="sf_status"><option value="draft">Draft 草稿（員工看不到）</option><option value="published">Published 已發佈</option></select>
+    <input type="hidden" id="sf_status" value="draft">
+    <div class="note" style="margin-top:10px">班先存成草稿，全部排好後，按排班頁右上角「發佈班表」一次發佈整週，員工才看得到。</div>
     <label>Note 備註</label><input type="text" id="sf_note" placeholder="可留空">
     <div class="actions">
       <button class="btn-cancel" onclick="closeShift()">Cancel 取消</button>
