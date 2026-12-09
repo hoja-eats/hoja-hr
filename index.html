@@ -249,7 +249,8 @@ async function doLogin(){
     sessionStorage.setItem('hr_pin', pin);
     document.getElementById('loginWrap').style.display = 'none';
     document.getElementById('appRoot').style.display = 'flex';
-    
+    renderDash();
+
   } catch(e) { document.getElementById('loginErr').textContent = '連線失敗，請檢查網路'; }
 }
 function normalize(e){
@@ -347,6 +348,7 @@ function show(v){
   document.getElementById('nav-log').classList.toggle('active', v==='log');
   const titles={dash:'Dashboard <small>總覽</small>', team:'Team <small>團隊</small>', detail:'Team <small>員工詳情</small>', exp:'Exports <small>匯出中心</small>', clock:'Time Clock <small>打卡</small>', sched:'Schedule <small>排班</small>', log:'Log Book <small>店長日誌</small>'};
   document.getElementById('pageTitle').innerHTML = titles[v];
+  if(v==='dash') renderDash();
   if(v==='team') renderTeam();
   if(v==='clock') loadClock();
   if(v==='sched') initSched();
