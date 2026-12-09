@@ -254,7 +254,7 @@ async function doLogin(){
   } catch(e) { document.getElementById('loginErr').textContent = '連線失敗，請檢查網路'; }
 }
 function normalize(e){
-  return { id: e.id, last: e.last, first: e.first, store: e.primaryStore,
+  return { id: e.id, last: e.last, first: e.first, displayName: e.displayName || '', store: e.primaryStore,
     others: e.otherStores ? String(e.otherStores).split('、').filter(Boolean) : [],
     title: e.title || '', rate: e.rate === '' ? null : e.rate, fd: e.firstDay || '', ld: e.lastDay || '',
     status: e.status, hasSin: e.hasSin !== undefined ? e.hasSin : !!e.sin, sin: e.sin || '',
@@ -431,7 +431,7 @@ async function loadSchedule(){
   let html = '<tr><th style="min-width:130px">員工</th>' + d.dates.map((dt,i)=>`<th>${dt.slice(5)}<br><small>週${wd[i]}</small></th>`).join('') + '<th>週工時</th></tr>';
   d.roster.forEach(emp=>{
     let tot = 0;
-    html += `<tr><td><b>${emp.name}</b><div class="psub">${emp.title||''}</div></td>`;
+    html += `<tr><td><b>${emp.displayName || emp.name}</b><div class="psub">${emp.title||''}</div></td>`;
     d.dates.forEach(dt=>{
       const ss = d.shifts.filter(s=>s.employeeId===emp.id && s.date===dt);
       tot += ss.reduce((a,s)=>a+s.hours,0);
@@ -442,16 +442,16 @@ async function loadSchedule(){
   document.getElementById('schedGrid').innerHTML = html;
   const pend = d.pendingSwaps || [];
   document.getElementById('swapCount').textContent = pend.length + ' 筆';
-  document.getElementById('swapList').innerHTML = pend.length ? pend.map(w=>`<div class="mini-row"><div>${w.name} 放班：${w.date} ${w.start}–${w.end}（${w.role||''}）<div class="psub">${w.status==='claimed' ? ('已被 ' + w.claimedByName + ' 撿班，待你核准') : '開放撿班中，尚無人撿'}</div></div>${w.status==='claimed' ? `<div><button class="btn" style="padding:7px 14px" onclick="decideSwap('${w.swapId}',true)">核准</button> <button class="btn ghost" style="padding:7px 14px" onclick="decideSwap('${w.swapId}',false)">退回</button></div>` : ''}</div>`).join('') : '<div class="note">目前沒有換班申請</div>';
+  document.getElementById('swapList').innerHTML = pend.length ? pend.map(w=>`<div class="mini-row"><div>${w.displayName || w.name} 放班：${w.date} ${w.start}–${w.end}（${w.role||''}）<div class="psub">${w.status==='claimed' ? ('已被 ' + w.claimedByName + ' 撿班，待你核准') : '開放撿班中，尚無人撿'}</div></div>${w.status==='claimed' ? `<div><button class="btn" style="padding:7px 14px" onclick="decideSwap('${w.swapId}',true)">核准</button> <button class="btn ghost" style="padding:7px 14px" onclick="decideSwap('${w.swapId}',false)">退回</button></div>` : ''}</div>`).join('') : '<div class="note">目前沒有換班申請</div>';
   const tos = d.pendingTimeOff || [];
   document.getElementById('toCount').textContent = tos.length + ' 筆';
-  document.getElementById('toList').innerHTML = tos.length ? tos.map(t=>`<div class="mini-row"><div>${t.name} 請假：${t.startDate} – ${t.endDate}<div class="psub">${t.reason || '（無原因）'} · 申請於 ${String(t.createdAt || '').slice(0,10)}</div></div><div><button class="btn" style="padding:7px 14px" onclick="decideTimeOff('${t.requestId}',true)">核准</button> <button class="btn ghost" style="padding:7px 14px" onclick="decideTimeOff('${t.requestId}',false)">拒絕</button></div></div>`).join('') : '<div class="note">目前沒有請假申請</div>';
+  document.getElementById('toList').innerHTML = tos.length ? tos.map(t=>`<div class="mini-row"><div>${t.displayName || t.name} 請假：${t.startDate} – ${t.endDate}<div class="psub">${t.reason || '（無原因）'} · 申請於 ${String(t.createdAt || '').slice(0,10)}</div></div><div><button class="btn" style="padding:7px 14px" onclick="decideTimeOff('${t.requestId}',true)">核准</button> <button class="btn ghost" style="padding:7px 14px" onclick="decideTimeOff('${t.requestId}',false)">拒絕</button></div></div>`).join('') : '<div class="note">目前沒有請假申請</div>';
 }
 function cellClick(empId, date){ openShift(null, empId, date); }
 function openShift(shiftId, empId, date){
   editingShift = shiftId;
   const empSel = document.getElementById('sf_emp');
-  empSel.innerHTML = schedData.roster.map(e=>`<option value="${e.id}">${e.name}</option>`).join('');
+  empSel.innerHTML = schedData.roster.map(e=>`<option value="${e.id}">${e.displayName || e.name}</option>`).join('');
   const roleSel = document.getElementById('sf_role');
   roleSel.innerHTML = ROLES.map(r=>`<option>${r}</option>`).join('');
   document.getElementById('shiftModalTitle').textContent = shiftId ? '編輯班別' : '新增班別';
